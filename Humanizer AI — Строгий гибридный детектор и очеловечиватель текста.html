@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Humanizer AI — Детектор и Очеловечиватель текста</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Шрифт Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Иконки Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+        /* Плавная анимация круговой шкалы */
+        .score-circle {
+            transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+        }
+        /* Анимация пульсации текста загрузки */
+        @keyframes pulse-subtle {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.65; }
+        }
+        .animate-pulse-subtle {
+            animation: pulse-subtle 1.6s ease-in-out infinite;
+        }
+        /* Кастомный скроллбар для текстовых полей */
+        textarea::-webkit-scrollbar {
+            width: 8px;
+        }
+        textarea::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background-color: rgba(148, 163, 184, 0.35);
+            border-radius: 9999px;
+        }
+        textarea::-webkit-scrollbar-thumb:hover {
+            background-color: rgba(148, 163, 184, 0.55);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-300 flex flex-col">
+
+    <!-- ШАПКА ПРИЛОЖЕНИЯ -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-white/80 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none">
+                        Humanizer <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-500">AI</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 hidden sm:block">Строгий гибридный детектор и двухэтапное очеловечивание</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-500/20">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    Hybrid Detector v3.0
+                </span>
+                <!-- Переключатель темы -->
+                <button id="theme-toggle" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" title="Переключить тему">
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
+
+        <!-- ПАНЕЛЬ НАСТРОЕК: СТИЛЬ И ИНТЕНСИВНОСТЬ -->
+        <section class="flex flex-col gap-3 bg-white dark:bg-slate-900/80 p-4 sm:px-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-500"></i>
+                    <span>Стиль переписывания:</span>
+                </div>
+                <div id="mode-selector" class="flex flex-wrap gap-2">
+                    <button data-mode="standard" class="mode-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-indigo-600 text-white shadow-sm shadow-indigo-500/30">
+                        Стандартный
+                    </button>
+                    <button data-mode="academic" class="mode-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                        Академический
+                    </button>
+                    <button data-mode="conversational" class="mode-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                        Разговорный
+                    </button>
+                    <button data-mode="creative" class="mode-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                        Креативный
+                    </button>
+                </div>
+            </div>
+
+            <div class="h-px bg-slate-100 dark:bg-slate-800"></div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+                    <i data-lucide="gauge" class="w-4 h-4 text-purple-500"></i>
+                    <span>Интенсивность переработки:</span>
+                </div>
+                <div id="intensity-selector" class="flex flex-wrap gap-2">
+                    <button data-intensity="light" class="intensity-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                        Легкая
+                    </button>
+                    <button data-intensity="medium" class="intensity-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                        Средняя
+                    </button>
+                    <button data-intensity="deep" class="intensity-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-purple-600 text-white shadow-sm shadow-purple-500/30">
+                        Глубокая
+                    </button>
+                    <button data-intensity="max" class="intensity-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                        Максимальный обход
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ДВУХПАНЕЛЬНЫЙ РЕДАКТОР -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+            <!-- ЛЕВАЯ ПАНЕЛЬ: ИСХОДНЫЙ ТЕКСТ -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-900">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                        <h2 class="text-sm font-bold tracking-tight">Исходный текст</h2>
+                    </div>
+                    <div class="flex items-center gap-1 flex-wrap justify-end">
+                        <button id="btn-sample" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors flex items-center gap-1" title="Вставить пример текста, написанного ИИ">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Вставить пример ИИ</span>
+                        </button>
+                        <button id="btn-clear" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors flex items-center gap-1" title="Очистить поле">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Очистить</span>
+                        </button>
+                    </div>
+                </div>
+
+                <textarea id="input-text" rows="12" placeholder="Вставьте сюда текст на русском языке для строгой гибридной проверки на ИИ и последующего очеловечивания..." class="w-full flex-1 p-4 bg-transparent resize-none focus:outline-none text-sm sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"></textarea>
+
+                <div class="px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                        <span id="input-words">0 слов</span>
+                        <span>•</span>
+                        <span id="input-chars">0 символов</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-detect" class="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i data-lucide="scan-search" class="w-4 h-4 text-indigo-500"></i>
+                            Проверить на ИИ
+                        </button>
+                        <button id="btn-humanize" class="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white shadow-md shadow-indigo-500/25 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i data-lucide="wand-2" class="w-4 h-4"></i>
+                            Очеловечить текст
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ПРАВАЯ ПАНЕЛЬ: РЕЗУЛЬТАТ -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden relative">
+                <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-900">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <h2 class="text-sm font-bold tracking-tight">Очеловеченный текст</h2>
+                        <span id="output-score-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold"></span>
+                    </div>
+                    <div class="flex items-center gap-1 flex-wrap justify-end">
+                        <button id="btn-refine-again" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-500/10 transition-colors flex items-center gap-1 disabled:opacity-40" title="Прогнать результат через дополнительный антидетект-проход">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Доработать еще раз</span>
+                        </button>
+                        <button id="btn-copy" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed" title="Копировать текст" disabled>
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Копировать</span>
+                        </button>
+                        <button id="btn-download" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed" title="Скачать .txt" disabled>
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <span class="hidden sm:inline">Скачать .txt</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Контейнер с текстовым полем, пустым состоянием и загрузчиком -->
+                <div class="relative flex-1 flex flex-col min-h-[296px]">
+                    <!-- Пустое состояние -->
+                    <div id="output-empty" class="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 dark:text-slate-500">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center mb-3">
+                            <i data-lucide="sparkles" class="w-6 h-6 text-slate-400 dark:text-slate-500"></i>
+                        </div>
+                        <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Здесь появится очеловеченный текст</p>
+                        <p class="text-xs mt-1 max-w-xs">Вставьте текст слева и нажмите «Очеловечить текст» для двухэтапной переработки с автопроверкой.</p>
+                    </div>
+
+                    <!-- Поле результата -->
+                    <textarea id="output-text" rows="12" readonly class="hidden w-full flex-1 p-4 bg-transparent resize-none focus:outline-none text-sm sm:text-[15px] leading-relaxed text-slate-800 dark:text-slate-100"></textarea>
+
+                    <!-- Индикатор прогресса этапов -->
+                    <div id="output-loader" class="hidden absolute inset-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm z-10 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                        <div class="w-11 h-11 border-4 border-indigo-200 dark:border-indigo-900 border-t-indigo-600 dark:border-t-indigo-400 rounded-full animate-spin"></div>
+                        <p id="loader-text" class="text-sm font-bold text-slate-800 dark:text-slate-100 animate-pulse-subtle">Этап 1/2: Переработка...</p>
+                        <p id="loader-subtext" class="text-xs text-slate-500 dark:text-slate-400 max-w-xs">Адаптируем стиль и структуру текста под выбранный режим.</p>
+                    </div>
+                </div>
+
+                <div class="px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                        <span id="output-words">0 слов</span>
+                        <span>•</span>
+                        <span id="output-chars">0 символов</span>
+                    </div>
+                    <button id="btn-recheck" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors flex items-center gap-1.5 disabled:opacity-40">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        Перепроверить на ИИ
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ПАНЕЛЬ РЕЗУЛЬТАТОВ СТРОГОГО ГИБРИДНОГО ДЕТЕКТОРА ИИ -->
+        <section id="detection-panel" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 transition-all">
+            <div class="flex flex-col md:flex-row items-center md:items-start gap-6">
+                <!-- Круговая шкала вероятности ИИ -->
+                <div class="relative w-36 h-36 flex-shrink-0 flex items-center justify-center">
+                    <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                        <circle cx="60" cy="60" r="50" fill="none" stroke-width="10" class="stroke-slate-100 dark:stroke-slate-800"></circle>
+                        <circle id="score-circle" cx="60" cy="60" r="50" fill="none" stroke-width="10" stroke-linecap="round"
+                            stroke-dasharray="314.16" stroke-dashoffset="314.16" class="score-circle stroke-emerald-500"></circle>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span id="score-percent" class="text-3xl font-extrabold tracking-tight">0%</span>
+                        <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Риск ИИ</span>
+                    </div>
+                </div>
+
+                <!-- Вердикт, 3 мини-метрики, причины и клише -->
+                <div class="flex-1 w-full text-center md:text-left">
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2 justify-center md:justify-start mb-2">
+                        <span id="detection-target-label" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 self-center md:self-auto">
+                            Анализ исходного текста
+                        </span>
+                        <h3 id="score-verdict" class="text-lg font-extrabold tracking-tight">Написано человеком</h3>
+                    </div>
+                    <p id="score-summary" class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mb-4"></p>
+
+                    <!-- 3 мини-метрики -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-left">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Оценка ИИ-модели</p>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <span id="metric-llm-score" class="text-lg font-extrabold text-slate-800 dark:text-slate-100">0%</span>
+                                <span class="text-[10px] text-slate-400">вес 55%</span>
+                            </div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-left">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Ритм / Burstiness</p>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <span id="metric-burst-cv" class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">0.00</span>
+                                <span id="metric-burst-label" class="text-[10px] text-slate-400">CV (норма ≥0.4)</span>
+                            </div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-left">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Найдено клише</p>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <span id="metric-cliche-count" class="text-lg font-extrabold text-rose-600 dark:text-rose-400">0</span>
+                                <span id="metric-cliche-density" class="text-[10px] text-slate-400">0 / 100 слов</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Список конкретных причин -->
+                    <div id="score-reasons" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left mb-3"></div>
+
+                    <!-- Блок с найденными подозрительными фразами/клише -->
+                    <div id="cliche-box" class="hidden p-3 rounded-xl bg-rose-50/70 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/20 text-left">
+                        <div class="flex items-center gap-1.5 text-xs font-bold text-rose-700 dark:text-rose-400 mb-2">
+                            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                            <span>Найденные маркеры и клише ИИ:</span>
+                        </div>
+                        <div id="cliche-tags" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ЛОКАЛЬНЫЙ АНАЛИЗАТОР РИТМА (BURSTINESS) ДО И ПОСЛЕ -->
+        <section id="burstiness-panel" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 transition-all">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-500/15 flex items-center justify-center text-purple-600 dark:text-purple-400">
+                        <i data-lucide="activity" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold tracking-tight">Ритм текста (Burstiness) — сравнение «До и После»</h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Локальный анализ: чем выше стандартное отклонение (SD) и коэффициент вариации (CV), тем живее текст</p>
+                    </div>
+                </div>
+                <div id="burstiness-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 self-start sm:self-auto">
+                    SD: —
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- До (Исходный текст) -->
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">До (Исходный текст)</span>
+                        <span id="in-burst-label" class="text-xs font-bold text-slate-700 dark:text-slate-200">—</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2.5 text-center">
+                        <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/50">
+                            <p id="in-avg-words" class="text-lg font-extrabold text-slate-800 dark:text-slate-100">0</p>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400">Средн. слов</p>
+                        </div>
+                        <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/50">
+                            <p id="in-std-dev" class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">0</p>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400">Разброс (SD)</p>
+                        </div>
+                        <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/50">
+                            <p id="in-min-max" class="text-lg font-extrabold text-slate-800 dark:text-slate-100">0–0</p>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400">Мин–Макс</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- После (Готовый текст) -->
+                <div class="p-4 rounded-xl bg-indigo-50/60 dark:bg-indigo-500/5 border border-indigo-200/70 dark:border-indigo-500/20">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">После (Готовый текст)</span>
+                        <span id="out-burst-label" class="text-xs font-bold text-slate-700 dark:text-slate-200">—</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2.5 text-center">
+                        <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-500/20">
+                            <p id="out-avg-words" class="text-lg font-extrabold text-slate-800 dark:text-slate-100">0</p>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400">Средн. слов</p>
+                        </div>
+                        <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-500/20">
+                            <p id="out-std-dev" class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">0</p>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400">Разброс (SD)</p>
+                        </div>
+                        <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-500/20">
+                            <p id="out-min-max" class="text-lg font-extrabold text-slate-800 dark:text-slate-100">0–0</p>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400">Мин–Макс</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- УВЕДОМЛЕНИЯ (TOAST) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 pointer-events-none transition-all duration-300 px-4 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+        <i id="toast-icon" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
+        <span id="toast-message">Готово!</span>
+    </div>
+
+    <script>
+        // Инициализация иконок Lucide
+        lucide.createIcons();
+
+        // Глобальное состояние приложения
+        let currentMode = 'standard';
+        let currentIntensity = 'deep';
+        const apiKey = ""; // Автоматически подставляется средой выполнения
+
+        // Расширенный словарь русских ИИ-клише и канцеляризмов (более 45 фраз)
+        const AI_CLICHES = [
+            'в современном мире', 'стоит отметить', 'таким образом', 'важно понимать', 'в заключение',
+            'более того', 'кроме того', 'не секрет что', 'не секрет, что', 'играет ключевую роль',
+            'подводя итог', 'следует учитывать', 'необходимо подчеркнуть', 'данный', 'является',
+            'способствует', 'в целом', 'с одной стороны', 'с другой стороны', 'важно отметить',
+            'следует отметить', 'можно с уверенностью сказать', 'открывает новые горизонты',
+            'цифровой трансформации', 'в эпоху', 'неотъемлемой частью', 'не только но и',
+            'играет важную роль', 'особое внимание следует уделить', 'резюмируя вышесказанное',
+            'в конечном итоге', 'позволяет значительно', 'значительно повысить', 'широкий спектр',
+            'уникальная возможность', 'ключевой аспект', 'комплексный подход', 'в условиях',
+            'несомненно', 'безусловно', 'в свою очередь', 'помимо этого', 'тем не менее',
+            'несмотря на это', 'на сегодняшний день', 'в настоящее время', 'все более популярным',
+            'инновационные решения', 'эффективное решение', 'динамично развивающемся', 'гармоничное сочетание',
+            'погрузиться в мир', 'неоценимый вклад', 'давайте разберемся', 'важно помнить'
+        ];
+
+        // Получение DOM-элементов
+        const inputText = document.getElementById('input-text');
+        const outputText = document.getElementById('output-text');
+        const outputEmpty = document.getElementById('output-empty');
+        const outputLoader = document.getElementById('output-loader');
+        const loaderText = document.getElementById('loader-text');
+        const loaderSubtext = document.getElementById('loader-subtext');
+        const inputWords = document.getElementById('input-words');
+        const inputChars = document.getElementById('input-chars');
+        const outputWords = document.getElementById('output-words');
+        const outputChars = document.getElementById('output-chars');
+        const outputScoreBadge = document.getElementById('output-score-badge');
+
+        const btnSample = document.getElementById('btn-sample');
+        const btnClear = document.getElementById('btn-clear');
+        const btnDetect = document.getElementById('btn-detect');
+        const btnHumanize = document.getElementById('btn-humanize');
+        const btnRefineAgain = document.getElementById('btn-refine-again');
+        const btnRecheck = document.getElementById('btn-recheck');
+        const btnCopy = document.getElementById('btn-copy');
+        const btnDownload = document.getElementById('btn-download');
+        const themeToggle = document.getElementById('theme-toggle');
+
+        const burstinessPanel = document.getElementById('burstiness-panel');
+        const burstinessBadge = document.getElementById('burstiness-badge');
+        const inBurstLabel = document.getElementById('in-burst-label');
+        const inAvgWords = document.getElementById('in-avg-words');
+        const inStdDev = document.getElementById('in-std-dev');
+        const inMinMax = document.getElementById('in-min-max');
+        const outBurstLabel = document.getElementById('out-burst-label');
+        const outAvgWords = document.getElementById('out-avg-words');
+        const outStdDev = document.getElementById('out-std-dev');
+        const outMinMax = document.getElementById('out-min-max');
+
+        const detectionPanel = document.getElementById('detection-panel');
+        const detectionTargetLabel = document.getElementById('detection-target-label');
+        const scoreCircle = document.getElementById('score-circle');
+        const scorePercent = document.getElementById('score-percent');
+        const scoreVerdict = document.getElementById('score-verdict');
+        const scoreSummary = document.getElementById('score-summary');
+        const metricLlmScore = document.getElementById('metric-llm-score');
+        const metricBurstCv = document.getElementById('metric-burst-cv');
+        const metricBurstLabel = document.getElementById('metric-burst-label');
+        const metricClicheCount = document.getElementById('metric-cliche-count');
+        const metricClicheDensity = document.getElementById('metric-cliche-density');
+        const scoreReasons = document.getElementById('score-reasons');
+        const clicheBox = document.getElementById('cliche-box');
+        const clicheTags = document.getElementById('cliche-tags');
+
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toast-message');
+        const toastIcon = document.getElementById('toast-icon');
+        let toastTimer = null;
+
+        // Показать всплывающее уведомление (без alert)
+        function showToast(message, isError = false) {
+            toastMessage.textContent = message;
+            if (isError) {
+                toastIcon.setAttribute('data-lucide', 'alert-circle');
+                toastIcon.className = 'w-4 h-4 text-rose-400 dark:text-rose-600';
+            } else {
+                toastIcon.setAttribute('data-lucide', 'check-circle-2');
+                toastIcon.className = 'w-4 h-4 text-emerald-400 dark:text-emerald-600';
+            }
+            lucide.createIcons();
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3200);
+        }
+
+        // Переключение светлой/темной темы
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+        });
+
+        // Подсчет слов и символов
+        function countStats(text) {
+            const trimmed = (text || '').trim();
+            const chars = text.length;
+            const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+            return { words, chars };
+        }
+
+        function formatWordsLabel(n) {
+            const mod10 = n % 10;
+            const mod100 = n % 100;
+            if (mod10 === 1 && mod100 !== 11) return `${n} слово`;
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return `${n} слова`;
+            return `${n} слов`;
+        }
+
+        function updateInputStats() {
+            const { words, chars } = countStats(inputText.value);
+            inputWords.textContent = formatWordsLabel(words);
+            inputChars.textContent = `${chars} символов`;
+        }
+
+        function updateOutputStats() {
+            const { words, chars } = countStats(outputText.value);
+            outputWords.textContent = formatWordsLabel(words);
+            outputChars.textContent = `${chars} символов`;
+        }
+
+        // Локальный эвристический анализатор (Burstiness + CV + клише + повторы + TTR)
+        function analyzeLocalHeuristics(text) {
+            const trimmed = (text || '').trim();
+            if (!trimmed) {
+                return {
+                    count: 0, avg: 0, sd: 0, cv: 0, min: 0, max: 0, label: '—',
+                    clicheCount: 0, clicheDensity: 0, foundCliches: [],
+                    repeatedStarts: 0, ttr: 0, localAiScore: 0, localReasons: []
+                };
+            }
+
+            const sentences = trimmed
+                .split(/[.!?…]+/)
+                .map(s => s.trim())
+                .filter(s => s.length > 0);
+
+            const allWordsRaw = trimmed.toLowerCase().replace(/[^a-zа-яё0-9\s-]/gi, ' ').split(/\s+/).filter(Boolean);
+            const totalWords = Math.max(1, allWordsRaw.length);
+
+            // 1. Burstiness (средняя длина, SD, коэффициент вариации CV)
+            const lengths = sentences.length > 0
+                ? sentences.map(s => s.split(/\s+/).filter(Boolean).length)
+                : [totalWords];
+            const sum = lengths.reduce((a, b) => a + b, 0);
+            const avg = sum / lengths.length;
+            const variance = lengths.reduce((acc, val) => acc + Math.pow(val - avg, 2), 0) / lengths.length;
+            const sd = Math.sqrt(variance);
+            const cv = avg > 0 ? sd / avg : 0;
+            const min = Math.min(...lengths);
+            const max = Math.max(...lengths);
+
+            let label = 'Низкий (ровный)';
+            if (cv >= 0.55 || sd >= 6.5) label = 'Высокий (живой)';
+            else if (cv >= 0.38 || sd >= 3.8) label = 'Средний';
+
+            // 2. Поиск ИИ-клише и канцеляризмов
+            const lowerText = trimmed.toLowerCase();
+            const foundCliches = [];
+            let clicheCount = 0;
+
+            AI_CLICHES.forEach(phrase => {
+                const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const regex = new RegExp(`(^|[^а-яёa-z0-9])${escaped}([^а-яёa-z0-9]|$)`, 'gi');
+                const matches = lowerText.match(regex);
+                if (matches && matches.length > 0) {
+                    clicheCount += matches.length;
+                    foundCliches.push({ phrase, count: matches.length });
+                }
+            });
+
+            const clicheDensity = (clicheCount / totalWords) * 100;
+
+            // 3. Повторяемость начал предложений
+            const firstWords = sentences
+                .map(s => s.toLowerCase().replace(/[^a-zа-яё0-9\s]/gi, '').split(/\s+/)[0])
+                .filter(Boolean);
+            const startCounts = {};
+            let repeatedStarts = 0;
+            firstWords.forEach(w => {
+                startCounts[w] = (startCounts[w] || 0) + 1;
+                if (startCounts[w] === 2) repeatedStarts += 1;
+            });
+
+            // 4. Лексическое разнообразие (Type-Token Ratio)
+            const uniqueWords = new Set(allWordsRaw);
+            const ttr = uniqueWords.size / totalWords;
+
+            // 5. Расчет локального эвристического риска ИИ (0–100)
+            let localAiScore = 15; // базовый порог
+            const localReasons = [];
+
+            if (sentences.length >= 2) {
+                if (cv < 0.25) {
+                    localAiScore += 32;
+                    localReasons.push(`Крайне монотонный ритм предложений (CV = ${cv.toFixed(2)}, SD = ${sd.toFixed(1)}).`);
+                } else if (cv < 0.40) {
+                    localAiScore += 20;
+                    localReasons.push(`Низкая вариативность длины предложений (CV = ${cv.toFixed(2)}).`);
+                } else if (cv >= 0.55) {
+                    localAiScore -= 8;
+                }
+            }
+
+            if (clicheDensity >= 4.0) {
+                localAiScore += 42;
+                localReasons.push(`Очень высокая плотность ИИ-клише и канцеляризмов (${clicheDensity.toFixed(1)} на 100 слов).`);
+            } else if (clicheDensity >= 2.0) {
+                localAiScore += 28;
+                localReasons.push(`Заметная плотность типичных ИИ-фраз (${clicheDensity.toFixed(1)} на 100 слов).`);
+            } else if (clicheCount >= 1) {
+                localAiScore += 14;
+                localReasons.push(`Обнаружены шаблонные связки/клише ИИ (${clicheCount} шт.).`);
+            }
+
+            if (repeatedStarts >= 2) {
+                localAiScore += 12;
+                localReasons.push(`Повторяющиеся начала предложений (${repeatedStarts} совпадений).`);
+            } else if (repeatedStarts === 1 && sentences.length <= 5) {
+                localAiScore += 6;
+            }
+
+            if (totalWords >= 40 && ttr < 0.58) {
+                localAiScore += 12;
+                localReasons.push(`Пониженное лексическое разнообразие (TTR = ${(ttr * 100).toFixed(0)}%).`);
+            }
+
+            localAiScore = Math.max(0, Math.min(100, Math.round(localAiScore)));
+
+            return {
+                count: sentences.length,
+                avg: Number(avg.toFixed(1)),
+                sd: Number(sd.toFixed(1)),
+                cv: Number(cv.toFixed(2)),
+                min,
+                max,
+                label,
+                clicheCount,
+                clicheDensity: Number(clicheDensity.toFixed(1)),
+                foundCliches,
+                repeatedStarts,
+                ttr: Number(ttr.toFixed(2)),
+                localAiScore,
+                localReasons
+            };
+        }
+
+        function updateBurstinessComparison() {
+            const inText = inputText.value.trim();
+            const outText = outputText.value.trim();
+
+            if (!outText) {
+                burstinessPanel.classList.add('hidden');
+                return;
+            }
+
+            const inStats = analyzeLocalHeuristics(inText);
+            const outStats = analyzeLocalHeuristics(outText);
+
+            inBurstLabel.textContent = inStats.label;
+            inAvgWords.textContent = inStats.avg;
+            inStdDev.textContent = inStats.sd;
+            inMinMax.textContent = `${inStats.min}–${inStats.max}`;
+
+            outBurstLabel.textContent = outStats.label;
+            outAvgWords.textContent = outStats.avg;
+            outStdDev.textContent = outStats.sd;
+            outMinMax.textContent = `${outStats.min}–${outStats.max}`;
+
+            burstinessPanel.classList.remove('hidden');
+            burstinessBadge.textContent = `SD: ${inStats.sd} → ${outStats.sd}`;
+            if (outStats.sd > inStats.sd) {
+                burstinessBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400 self-start sm:self-auto';
+            } else {
+                burstinessBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400 self-start sm:self-auto';
+            }
+        }
+
+        // Выбор стиля переписывания
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.mode-btn').forEach(b => {
+                    b.className = 'mode-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
+                });
+                btn.className = 'mode-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-indigo-600 text-white shadow-sm shadow-indigo-500/30';
+                currentMode = btn.dataset.mode;
+            });
+        });
+
+        // Выбор интенсивности переработки
+        document.querySelectorAll('.intensity-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.intensity-btn').forEach(b => {
+                    b.className = 'intensity-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
+                });
+                btn.className = 'intensity-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-all bg-purple-600 text-white shadow-sm shadow-purple-500/30';
+                currentIntensity = btn.dataset.intensity;
+            });
+        });
+
+        // Обработчики поля ввода
+        inputText.addEventListener('input', () => {
+            updateInputStats();
+            if (outputText.value.trim()) updateBurstinessComparison();
+        });
+
+        // Кнопка «Вставить пример ИИ»
+        btnSample.addEventListener('click', () => {
+            inputText.value = `В современном мире искусственный интеллект играет ключевую роль в развитии различных отраслей экономики и образования. Стоит отметить, что внедрение передовых технологий позволяет значительно повысить эффективность бизнес-процессов и оптимизировать рутинные задачи. Кроме того, важно понимать, что алгоритмы машинного обучения открывают новые горизонты для научных исследований и анализа больших данных. Таким образом, можно с уверенностью сказать, что грамотное использование ИИ является важным фактором успеха в эпоху цифровой трансформации.`;
+            updateInputStats();
+            if (outputText.value.trim()) updateBurstinessComparison();
+            showToast('Пример ИИ-текста вставлен');
+        });
+
+        // Кнопка «Очистить»
+        btnClear.addEventListener('click', () => {
+            inputText.value = '';
+            outputText.value = '';
+            outputText.classList.add('hidden');
+            outputEmpty.classList.remove('hidden');
+            btnRefineAgain.classList.add('hidden');
+            btnRecheck.classList.add('hidden');
+            btnCopy.disabled = true;
+            btnDownload.disabled = true;
+            outputScoreBadge.classList.add('hidden');
+            detectionPanel.classList.add('hidden');
+            burstinessPanel.classList.add('hidden');
+            updateInputStats();
+            updateOutputStats();
+        });
+
+        // Кнопка «Копировать» (с использованием execCommand для совместимости с iframe)
+        btnCopy.addEventListener('click', () => {
+            if (!outputText.value.trim()) return;
+            outputText.classList.remove('hidden');
+            outputText.select();
+            try {
+                document.execCommand('copy');
+                showToast('Результат скопирован в буфер!');
+            } catch (e) {
+                showToast('Ошибка копирования', true);
+            }
+            window.getSelection().removeAllRanges();
+        });
+
+        // Кнопка «Скачать .txt»
+        btnDownload.addEventListener('click', () => {
+            if (!outputText.value.trim()) return;
+            const blob = new Blob([outputText.value], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'humanized_text.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Файл humanized_text.txt скачан');
+        });
+
+        // Универсальный вызов Gemini API с экспоненциальной задержкой
+        async function callGeminiAPI(payload, retries = 3) {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            for (let attempt = 0; attempt < retries; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (err) {
+                    if (attempt === retries - 1) throw err;
+                    const delay = Math.pow(2, attempt) * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        // Отображение результатов строгого гибридного детектора ИИ
+        function renderDetectionResult(finalProb, llmProb, localStats, summary, llmReasons, isOutput) {
+            const prob = Math.max(0, Math.min(100, Math.round(finalProb)));
+            const circumference = 314.16;
+            const offset = circumference - (prob / 100) * circumference;
+
+            detectionPanel.classList.remove('hidden');
+            detectionTargetLabel.textContent = isOutput ? 'Анализ готового результата' : 'Анализ исходного текста';
+            scorePercent.textContent = `${prob}%`;
+            scoreCircle.style.strokeDashoffset = offset;
+
+            let verdictText = 'Написано человеком';
+            let colorClass = 'stroke-emerald-500';
+            let badgeClass = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400';
+
+            if (prob >= 75) {
+                verdictText = 'Высокая вероятность ИИ';
+                colorClass = 'stroke-rose-500';
+                badgeClass = 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400';
+            } else if (prob >= 50) {
+                verdictText = 'Вероятно ИИ';
+                colorClass = 'stroke-orange-500';
+                badgeClass = 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400';
+            } else if (prob >= 28) {
+                verdictText = 'Смешанный текст';
+                colorClass = 'stroke-amber-500';
+                badgeClass = 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400';
+            }
+
+            scoreCircle.setAttribute('class', `score-circle ${colorClass}`);
+            scoreVerdict.textContent = verdictText;
+            scoreSummary.textContent = summary || '';
+
+            // 3 мини-метрики
+            metricLlmScore.textContent = `${Math.round(llmProb)}%`;
+            metricBurstCv.textContent = localStats.cv.toFixed(2);
+            metricBurstLabel.textContent = localStats.label;
+            metricClicheCount.textContent = localStats.clicheCount;
+            metricClicheDensity.textContent = `${localStats.clicheDensity} / 100 слов`;
+
+            if (isOutput) {
+                outputScoreBadge.classList.remove('hidden');
+                outputScoreBadge.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}`;
+                outputScoreBadge.textContent = `ИИ: ${prob}%`;
+            }
+
+            // Объединяем причины от локального анализатора и Gemini API
+            const combinedReasons = [...localStats.localReasons, ...(Array.isArray(llmReasons) ? llmReasons : [])].slice(0, 6);
+            scoreReasons.innerHTML = '';
+            combinedReasons.forEach(reason => {
+                const div = document.createElement('div');
+                div.className = 'p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2';
+                div.innerHTML = `<i data-lucide="info" class="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-indigo-500"></i><span>${reason}</span>`;
+                scoreReasons.appendChild(div);
+            });
+
+            // Блок найденных клише
+            if (localStats.foundCliches.length > 0) {
+                clicheBox.classList.remove('hidden');
+                clicheTags.innerHTML = '';
+                localStats.foundCliches.forEach(item => {
+                    const span = document.createElement('span');
+                    span.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30';
+                    span.textContent = item.count > 1 ? `«${item.phrase}» ×${item.count}` : `«${item.phrase}»`;
+                    clicheTags.appendChild(span);
+                });
+            } else {
+                clicheBox.classList.add('hidden');
+                clicheTags.innerHTML = '';
+            }
+
+            lucide.createIcons();
+        }
+
+        // Строгий гибридный ДЕТЕКТОР ИИ
+        async function detectAI(textToCheck, isOutput = false) {
+            const text = (textToCheck || '').trim();
+            if (!text || text.length < 15) {
+                showToast('Введите хотя бы 15 символов для проверки', true);
+                return;
+            }
+
+            if (!isOutput) setButtonsDisabled(true);
+
+            // Шаг 1: Мгновенный локальный эвристический анализ
+            const localStats = analyzeLocalHeuristics(text);
+
+            try {
+                const systemPrompt = `Ты — скептичный криминалистический лингвист и строгий детектор текстов, сгенерированных ИИ (ChatGPT, Claude, Gemini и др.).
+Твоя задача — выявлять ИИ-тексты на русском языке по 5 критериям:
+1. Шаблонность связок и клише («в современном мире», «таким образом», «стоит отметить», «важно понимать», «кроме того», «в заключение» и т.п.).
+2. Монотонность синтаксиса (однообразная длина и структура предложений, низкий burstiness).
+3. Отсутствие живых эмоций, личного опыта, конкретных деталей и авторской позиции.
+4. Избыточная «гладкость», стерильная выверенность и обтекаемые обобщения.
+5. Предсказуемый выбор слов (низкий perplexity).
+
+ВАЖНО:
+- НЕ занижай оценку просто за то, что текст написан грамотно или без опечаток! ИИ всегда пишет грамотно.
+- Если в тексте есть общие рассуждения, клише и ровный ритм — ставь высокую оценку (70–98%).
+- Возвращай строго JSON с полями aiProbability (0–100), summary и reasons.`;
+
+                const payload = {
+                    contents: [{
+                        parts: [{
+                            text: `Оцени следующий текст по 5 критериям криминалистической лингвистики. Локальные метрики уже показали: найдено клише — ${localStats.clicheCount} (плотность ${localStats.clicheDensity}/100 слов), CV ритма предложений = ${localStats.cv}.\n\nТекст:\n"""${text}"""`
+                        }]
+                    }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                aiProbability: { type: "NUMBER" },
+                                summary: { type: "STRING" },
+                                reasons: {
+                                    type: "ARRAY",
+                                    items: { type: "STRING" }
+                                }
+                            },
+                            propertyOrdering: ["aiProbability", "summary", "reasons"]
+                        }
+                    }
+                };
+
+                const result = await callGeminiAPI(payload);
+                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonText) throw new Error('Некорректный ответ детектора');
+                const parsed = JSON.parse(jsonText);
+
+                const llmProb = Math.max(0, Math.min(100, Number(parsed.aiProbability) || 0));
+
+                // Взвешенная гибридная комбинация (55% Gemini + 45% локальный эвристический скор)
+                let hybridScore = Math.round(llmProb * 0.55 + localStats.localAiScore * 0.45);
+
+                // Защита от занижения: если локально найдено >= 3 клише и ровный ритм, итоговый скор не может быть ниже 58%
+                if (localStats.clicheCount >= 3 && localStats.cv < 0.45) {
+                    hybridScore = Math.max(hybridScore, 58);
+                }
+                if (localStats.clicheDensity >= 4.0) {
+                    hybridScore = Math.max(hybridScore, 72);
+                }
+
+                renderDetectionResult(hybridScore, llmProb, localStats, parsed.summary, parsed.reasons, isOutput);
+                if (!isOutput) showToast('Гибридный анализ завершен');
+            } catch (err) {
+                console.error(err);
+                // Фолбэк: показываем хотя бы локальную эвристическую оценку
+                renderDetectionResult(
+                    localStats.localAiScore,
+                    localStats.localAiScore,
+                    localStats,
+                    'Не удалось связаться с Gemini API — показан результат локального эвристического анализа.',
+                    [],
+                    isOutput
+                );
+                showToast('Ошибка API, показана локальная оценка', true);
+            } finally {
+                if (!isOutput) setButtonsDisabled(false);
+            }
+        }
+
+        // Инструкции для стилей и уровней интенсивности
+        const modeInstructions = {
+            standard: 'Пиши естественно, как образованный человек в обычной статье или заметке. Убери канцелярит и ИИ-клише.',
+            academic: 'Сохрани строгий научный/академический стиль, но сделай его живым, как пишет реальный исследователь (без заезженных шаблонных вступлений ИИ).',
+            conversational: 'Сделай текст легким, разговорным и дружелюбным, как будто автор делится мыслями в блоге или с другом.',
+            creative: 'Добавь выразительности, образных сравнений и нестандартных переходов, чтобы текст звучал ярко и авторски.'
+        };
+
+        const intensityInstructions = {
+            light: 'Внеси мягкие, аккуратные правки. Сохрани большую часть структуры и абзацев, замени только самые очевидные шаблоны и клише.',
+            medium: 'Сделай сбалансированный рерайт: перестрой часть предложений, освежи лексику, убери искусственную гладкость.',
+            deep: 'Выполни глубокую структурную и лексическую переработку. Перефразируй каждую мысль своими словами, заметно меняй длину и конструкцию предложений.',
+            max: 'МАКСИМАЛЬНЫЙ ОБХОД ДЕТЕКТОРОВ: полностью пересобери структуру текста, меняй порядок аргументов там, где это уместно, чередуй очень короткие рубленые фразы (3–5 слов) со сложными развернутыми (20–30 слов), используй нетривиальную, живую лексику и естественные авторские обороты.'
+        };
+
+        // Этап 2: Антидетект-полировка (Self-Refinement)
+        async function runRefinementPass(draftText) {
+            const systemPrompt = `Ты — строгий антидетект-редактор. Твоя единственная задача — взять черновик текста и безжалостно вычистить из него любые оставшиеся статистические паттерны ИИ (ChatGPT, Claude, Gemini).
+Правила:
+1. Полностью сохрани факты и смысл исходного текста.
+2. Удали любые клише и «воду»: «в современном мире», «таким образом», «стоит отметить», «важно понимать», «следует подчеркнуть», «кроме того», «в заключение», «несомненно», «играет ключевую роль», «с одной стороны... с другой стороны», «данный», «является», «способствует».
+3. Резко увеличь Burstiness (разброс длины предложений): обязательно чередуй короткие, энергичные предложения с длинными, многосоставными.
+4. Повысь Perplexity (непредсказуемость лексики): замени самые ожидаемые, «учебниковые» словосочетания на более живые и точные человеческие синонимы.
+5. Выведи ТОЛЬКО финальный текст без комментариев и вступительных фраз.
+Стиль: ${modeInstructions[currentMode]}
+Интенсивность: ${intensityInstructions[currentIntensity]}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: `Отредактируй и избавь от ИИ-паттернов следующий текст:\n\n"""${draftText}"""` }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            const result = await callGeminiAPI(payload);
+            const refined = result?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            if (!refined) throw new Error('Пустой ответ на этапе 2');
+            return refined;
+        }
+
+        // Двухэтапное очеловечивание текста
+        async function humanizeText() {
+            const text = inputText.value.trim();
+            if (!text || text.length < 15) {
+                showToast('Введите хотя бы 15 символов для обработки', true);
+                return;
+            }
+
+            setButtonsDisabled(true);
+            outputEmpty.classList.add('hidden');
+            outputText.classList.add('hidden');
+            outputLoader.classList.remove('hidden');
+
+            try {
+                // ЭТАП 1/2: Первичная переработка
+                loaderText.textContent = 'Этап 1/2: Переработка...';
+                loaderSubtext.textContent = 'Переписываем текст в выбранном стиле и заданной интенсивности.';
+
+                const pass1SystemPrompt = `Ты — опытный русский редактор. Перепиши текст в живом, естественном человеческом стиле.
+1. Полностью сохрани исходный смысл и факты.
+2. Не используй вводные фразы от себя («Вот ваш текст:» и т.п.) — выведи ТОЛЬКО готовый текст.
+3. Стиль: ${modeInstructions[currentMode]}
+4. Интенсивность: ${intensityInstructions[currentIntensity]}`;
+
+                const pass1Payload = {
+                    contents: [{ parts: [{ text: text }] }],
+                    systemInstruction: { parts: [{ text: pass1SystemPrompt }] }
+                };
+
+                const pass1Result = await callGeminiAPI(pass1Payload);
+                const draftText = pass1Result?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+                if (!draftText) throw new Error('Пустой ответ на этапе 1');
+
+                // ЭТАП 2/2: Разрушение ИИ-паттернов
+                loaderText.textContent = 'Этап 2/2: Разрушение ИИ-паттернов...';
+                loaderSubtext.textContent = 'Убираем клише, повышаем разнообразие ритма (burstiness) и непредсказуемость лексики.';
+
+                const finalText = await runRefinementPass(draftText);
+
+                outputText.value = finalText;
+                outputText.classList.remove('hidden');
+                btnRefineAgain.classList.remove('hidden');
+                btnRecheck.classList.remove('hidden');
+                btnCopy.disabled = false;
+                btnDownload.disabled = false;
+                updateOutputStats();
+                updateBurstinessComparison();
+
+                // Автоматическая перепроверка строгим гибридным детектором
+                loaderText.textContent = 'Проверка результата...';
+                loaderSubtext.textContent = 'Оцениваем финальный текст строгим гибридным детектором ИИ.';
+                await detectAI(finalText, true);
+
+                outputLoader.classList.add('hidden');
+                showToast('Текст успешно очеловечен (2 этапа)!');
+            } catch (err) {
+                console.error(err);
+                outputLoader.classList.add('hidden');
+                if (outputText.value.trim()) {
+                    outputText.classList.remove('hidden');
+                } else {
+                    outputEmpty.classList.remove('hidden');
+                }
+                showToast('Ошибка при обработке текста. Попробуйте еще раз.', true);
+            } finally {
+                setButtonsDisabled(false);
+            }
+        }
+
+        // Дополнительный проход «Доработать еще раз»
+        async function refineAgain() {
+            const currentOutput = outputText.value.trim();
+            if (!currentOutput) return;
+
+            setButtonsDisabled(true);
+            outputText.classList.add('hidden');
+            outputLoader.classList.remove('hidden');
+
+            try {
+                loaderText.textContent = 'Этап 2/2: Разрушение ИИ-паттернов...';
+                loaderSubtext.textContent = 'Выполняем дополнительный антидетект-проход по готовому тексту.';
+
+                const refinedText = await runRefinementPass(currentOutput);
+                outputText.value = refinedText;
+                outputText.classList.remove('hidden');
+                updateOutputStats();
+                updateBurstinessComparison();
+
+                loaderText.textContent = 'Проверка результата...';
+                loaderSubtext.textContent = 'Повторно проверяем обновленный текст.';
+                await detectAI(refinedText, true);
+
+                outputLoader.classList.add('hidden');
+                showToast('Дополнительная доработка завершена!');
+            } catch (err) {
+                console.error(err);
+                outputLoader.classList.add('hidden');
+                outputText.classList.remove('hidden');
+                showToast('Ошибка при повторной доработке.', true);
+            } finally {
+                setButtonsDisabled(false);
+            }
+        }
+
+        function setButtonsDisabled(disabled) {
+            btnDetect.disabled = disabled;
+            btnHumanize.disabled = disabled;
+            btnRefineAgain.disabled = disabled;
+            btnRecheck.disabled = disabled;
+        }
+
+        // Привязка обработчиков действий
+        btnDetect.addEventListener('click', () => detectAI(inputText.value, false));
+        btnHumanize.addEventListener('click', humanizeText);
+        btnRefineAgain.addEventListener('click', refineAgain);
+        btnRecheck.addEventListener('click', () => detectAI(outputText.value, true));
+    </script>
+</body>
+</html>
