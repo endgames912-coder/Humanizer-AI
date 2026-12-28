@@ -1,0 +1,1139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Humanizer AI — Детектор и очеловечиватель текста</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f172a;
+      --surface-2: #162238;
+      --border: #24334f;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #6366f1;
+      --primary-2: #8b5cf6;
+      --accent: #22d3ee;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --shadow: 0 16px 38px -18px rgba(0, 0, 0, 0.72);
+    }
+
+    body.light {
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --surface-2: #eef2f8;
+      --border: #d5deec;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #4f46e5;
+      --primary-2: #7c3aed;
+      --accent: #0891b2;
+      --shadow: 0 12px 28px -14px rgba(15, 23, 42, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 16px 40px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 20px rgba(99, 102, 241, 0.35);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      margin: 1px 0 0;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button, select, input, textarea {
+      font: inherit;
+      color: var(--text);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.16s ease, transform 0.08s ease, opacity 0.16s ease;
+    }
+
+    .btn:hover:not(:disabled) { border-color: var(--primary); }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+    }
+
+    .btn-danger { color: var(--bad); }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+      display: inline-block;
+    }
+    .dot.ok { background: var(--ok); }
+
+    .ico {
+      width: 17px;
+      height: 17px;
+      flex: 0 0 auto;
+    }
+
+    .api-panel {
+      margin-top: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .api-panel.open { display: flex; }
+
+    .api-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .api-input {
+      flex: 1 1 280px;
+      min-width: 210px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 13px;
+      outline: none;
+    }
+    .api-input:focus { border-color: var(--primary); }
+
+    .select {
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .status-line {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin: 0;
+    }
+    .status-line.ok { color: var(--ok); }
+    .status-line.err { color: var(--bad); }
+
+    .workspace {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (min-width: 980px) {
+      .workspace { grid-template-columns: 1fr 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-head {
+      padding: 12px 16px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .editor-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    textarea.editor {
+      width: 100%;
+      min-height: 270px;
+      padding: 15px 16px;
+      border: 0;
+      outline: none;
+      resize: vertical;
+      background: transparent;
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+
+    textarea.editor.out { min-height: 225px; }
+
+    .meta-bar {
+      padding: 8px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .controls-box {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ctrl-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .pill.int.active {
+      background: var(--primary-2);
+      border-color: var(--primary-2);
+      color: #fff;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 8px;
+    }
+    @media (max-width: 500px) {
+      .action-grid { grid-template-columns: 1fr; }
+    }
+
+    .verdict {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .verdict-top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    @media (max-width: 480px) {
+      .verdict-top { flex-direction: column; align-items: flex-start; }
+    }
+
+    .gauge {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      flex: 0 0 auto;
+    }
+    .gauge svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .gauge-track { fill: none; stroke: var(--surface-2); stroke-width: 10; }
+    .gauge-fill {
+      fill: none;
+      stroke: var(--muted);
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 282.74;
+      stroke-dashoffset: 282.74;
+      transition: stroke-dashoffset 0.6s ease, stroke 0.25s ease;
+    }
+    .gauge-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .gauge-num { font-size: 25px; font-weight: 800; line-height: 1; }
+    .gauge-cap { font-size: 9.5px; font-weight: 700; color: var(--muted); margin-top: 3px; text-transform: uppercase; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .verdict-title { margin: 0; font-size: 18px; font-weight: 800; }
+    .verdict-desc { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    .bars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .bars { grid-template-columns: 1fr; }
+    }
+    .bar-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .bar-track { height: 6px; border-radius: 999px; background: var(--surface); overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--primary); transition: width 0.45s ease; }
+
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .tag.cliche {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.3);
+      color: var(--bad);
+      font-weight: 600;
+    }
+
+    .rhythm-bar {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .loader {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: rgba(7, 11, 20, 0.88);
+      color: #fff;
+      text-align: center;
+      padding: 16px;
+    }
+    body.light .loader {
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--text);
+    }
+    .loader.active { display: flex; }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3.5px solid rgba(99, 102, 241, 0.25);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 50;
+      padding: 10px 15px;
+      border-radius: 11px;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(20px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3l2.1 5.3L20 10.4l-5.3 2.1L12 18l-2.1-5.5L4 10.4l5.9-2.1L12 3z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Humanizer AI</h1>
+          <p class="brand-sub">Строгий детектор и двухэтапное очеловечивание</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="apiToggleBtn" class="btn btn-sm" type="button">
+          <span id="apiDot" class="dot"></span>
+          <span id="apiLabel">API ключ</span>
+        </button>
+        <button id="themeBtn" class="btn btn-sm" type="button" title="Переключить тему">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+          Тема
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Настройки Gemini API (BYOK, без сервера) -->
+    <section id="apiPanel" class="api-panel open" aria-label="Настройки Gemini API">
+      <div class="api-row">
+        <input id="apiKeyInput" class="api-input" type="password" placeholder="Вставьте Gemini API ключ (AIza...) — сохраняется в localStorage" autocomplete="off" />
+        <button id="toggleVisBtn" class="btn btn-sm" type="button">Показать</button>
+        <button id="saveKeyBtn" class="btn btn-sm btn-primary" type="button">Сохранить</button>
+        <button id="clearKeyBtn" class="btn btn-sm btn-danger" type="button">Очистить</button>
+      </div>
+      <div class="api-row">
+        <select id="modelSelect" class="select" aria-label="Модель Gemini">
+          <option value="gemini-2.5-flash" selected>gemini-2.5-flash</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+        </select>
+        <p id="apiStatus" class="status-line">Ключ не задан — активен строгий локальный детектор.</p>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <!-- Левая панель -->
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
+            Исходный текст
+          </h2>
+          <div class="tools">
+            <button id="sampleBtn" class="btn btn-sm" type="button">Пример ИИ</button>
+            <button id="clearInputBtn" class="btn btn-sm btn-danger" type="button">Очистить</button>
+          </div>
+        </div>
+
+        <div class="editor-wrap">
+          <textarea id="inputText" class="editor" placeholder="Вставьте текст для проверки на ИИ и очеловечивания..."></textarea>
+        </div>
+
+        <div class="meta-bar">
+          <span id="inStats">0 слов • 0 символов</span>
+          <span id="inSentences">0 предл.</span>
+        </div>
+
+        <div class="controls-box">
+          <div>
+            <span class="ctrl-label">Режим переписывания</span>
+            <div id="modePills" class="pills">
+              <button type="button" class="pill active" data-mode="standard">Стандартный</button>
+              <button type="button" class="pill" data-mode="casual">Разговорный</button>
+              <button type="button" class="pill" data-mode="academic">Академический</button>
+              <button type="button" class="pill" data-mode="creative">Креативный</button>
+            </div>
+          </div>
+
+          <div>
+            <span class="ctrl-label">Интенсивность</span>
+            <div id="intensityPills" class="pills">
+              <button type="button" class="pill int" data-intensity="light">Лёгкая</button>
+              <button type="button" class="pill int" data-intensity="medium">Средняя</button>
+              <button type="button" class="pill int active" data-intensity="deep">Глубокая</button>
+              <button type="button" class="pill int" data-intensity="max">Макс. обход</button>
+            </div>
+          </div>
+
+          <div class="action-grid">
+            <button id="checkBtn" class="btn" type="button">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              Проверить на ИИ
+            </button>
+            <button id="humanizeBtn" class="btn btn-primary" type="button">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 3l2.1 5.3L20 10.4l-5.3 2.1L12 18l-2.1-5.5L4 10.4l5.9-2.1L12 3z"/>
+              </svg>
+              Очеловечить (2 этапа)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Правая панель -->
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+            Вердикт и результат
+          </h2>
+          <div class="tools">
+            <button id="copyBtn" class="btn btn-sm" type="button" disabled>Копировать</button>
+            <button id="downloadBtn" class="btn btn-sm" type="button" disabled>.txt</button>
+          </div>
+        </div>
+
+        <div class="verdict">
+          <div class="verdict-top">
+            <div class="gauge">
+              <svg viewBox="0 0 110 110">
+                <circle class="gauge-track" cx="55" cy="55" r="45"></circle>
+                <circle id="gaugeFill" class="gauge-fill" cx="55" cy="55" r="45"></circle>
+              </svg>
+              <div class="gauge-label">
+                <span id="scoreNum" class="gauge-num">—</span>
+                <span class="gauge-cap">% ИИ</span>
+              </div>
+            </div>
+            <div>
+              <span id="modeBadge" class="badge">Локальный строгий анализ</span>
+              <h3 id="verdictTitle" class="verdict-title">Ожидает проверки</h3>
+              <p id="verdictDesc" class="verdict-desc">Нажмите «Проверить на ИИ» или «Очеловечить».</p>
+            </div>
+          </div>
+
+          <div class="bars">
+            <div class="bar-card">
+              <div class="bar-head"><span>Ритм</span><span id="barRhythmVal">—</span></div>
+              <div class="bar-track"><div id="barRhythm" class="bar-fill"></div></div>
+            </div>
+            <div class="bar-card">
+              <div class="bar-head"><span>Клише</span><span id="barClicheVal">—</span></div>
+              <div class="bar-track"><div id="barCliche" class="bar-fill"></div></div>
+            </div>
+            <div class="bar-card">
+              <div class="bar-head"><span>Стиль</span><span id="barStyleVal">—</span></div>
+              <div class="bar-track"><div id="barStyle" class="bar-fill"></div></div>
+            </div>
+          </div>
+
+          <div id="tagsBox" class="tags"></div>
+        </div>
+
+        <div class="editor-wrap">
+          <textarea id="outputText" class="editor out" readonly placeholder="Здесь появится переработанный текст..."></textarea>
+          <div id="loader" class="loader">
+            <div class="spinner"></div>
+            <strong id="loaderTitle">Обработка...</strong>
+            <span id="loaderSub" style="font-size:12px;opacity:.85;">Пожалуйста, подождите</span>
+          </div>
+        </div>
+
+        <div class="meta-bar">
+          <span id="outStats">0 слов • 0 символов</span>
+          <button id="reworkBtn" class="btn btn-sm" type="button" disabled>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+            Доработать ещё раз
+          </button>
+        </div>
+
+        <div class="rhythm-bar">
+          <span>Ритм <strong>До / После</strong>:</span>
+          <span id="rhythmCompare">появится после обработки</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Готово</div>
+
+  <script>
+    (() => {
+      const KEYS = {
+        api: "humanizer_gemini_api_key_v2",
+        model: "humanizer_gemini_model_v2",
+        theme: "humanizer_theme_v2",
+      };
+
+      const CLICHES = [
+        "в современном мире", "в эпоху цифровизации", "стоит отметить", "важно подчеркнуть",
+        "важно понимать", "таким образом", "подводя итог", "подводя итоги", "в заключение",
+        "кроме того", "более того", "играет ключевую роль", "неотъемлемая часть",
+        "комплексный подход", "широкий спектр", "в конечном счёте", "в конечном счете",
+        "следует учитывать", "на сегодняшний день", "в данном контексте", "открывает новые горизонты",
+        "in today's world", "it is important to note", "furthermore", "moreover", "in conclusion", "delve into"
+      ];
+
+      let currentMode = "standard";
+      let currentIntensity = "deep";
+      let toastTimer = null;
+
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        apiPanel: $("apiPanel"),
+        apiToggle: $("apiToggleBtn"),
+        apiDot: $("apiDot"),
+        apiLabel: $("apiLabel"),
+        apiKey: $("apiKeyInput"),
+        toggleVis: $("toggleVisBtn"),
+        saveKey: $("saveKeyBtn"),
+        clearKey: $("clearKeyBtn"),
+        model: $("modelSelect"),
+        apiStatus: $("apiStatus"),
+        theme: $("themeBtn"),
+        input: $("inputText"),
+        output: $("outputText"),
+        sample: $("sampleBtn"),
+        clearInput: $("clearInputBtn"),
+        check: $("checkBtn"),
+        humanize: $("humanizeBtn"),
+        rework: $("reworkBtn"),
+        copy: $("copyBtn"),
+        download: $("downloadBtn"),
+        loader: $("loader"),
+        loaderTitle: $("loaderTitle"),
+        loaderSub: $("loaderSub"),
+        rhythmCompare: $("rhythmCompare"),
+      };
+
+      function toast(msg) {
+        const t = $("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+      }
+
+      function readStorage(k) {
+        try { return localStorage.getItem(k) || ""; } catch { return ""; }
+      }
+
+      function writeStorage(k, v) {
+        try {
+          if (v) localStorage.setItem(k, v);
+          else localStorage.removeItem(k);
+          return true;
+        } catch { return false; }
+      }
+
+      function getApiKey() {
+        const fromInput = (els.apiKey.value || "").trim();
+        const fromStore = readStorage(KEYS.api).trim();
+        const key = fromInput || fromStore;
+        if (fromInput && fromInput !== fromStore) writeStorage(KEYS.api, fromInput);
+        return key;
+      }
+
+      function syncApiBadge() {
+        const ok = Boolean(getApiKey());
+        els.apiDot.classList.toggle("ok", ok);
+        els.apiLabel.textContent = ok ? "API: Вкл" : "API ключ";
+      }
+
+      function persistApiKey(sourceLabel = "сохранён") {
+        const val = (els.apiKey.value || "").trim();
+        if (!val) {
+          writeStorage(KEYS.api, "");
+          syncApiBadge();
+          els.apiStatus.textContent = "Ключ очищен — активен строгий локальный детектор.";
+          els.apiStatus.className = "status-line";
+          return;
+        }
+        const saved = writeStorage(KEYS.api, val);
+        syncApiBadge();
+        if (saved) {
+          els.apiStatus.textContent = `Ключ ${sourceLabel} в localStorage этого браузера.`;
+          els.apiStatus.className = "status-line ok";
+        } else {
+          els.apiStatus.textContent = "Не удалось записать ключ в localStorage.";
+          els.apiStatus.className = "status-line err";
+        }
+      }
+
+      function initPrefs() {
+        if (readStorage(KEYS.theme) === "light") document.body.classList.add("light");
+        const savedModel = readStorage(KEYS.model);
+        if (savedModel && [...els.model.options].some((o) => o.value === savedModel)) {
+          els.model.value = savedModel;
+        }
+        const savedKey = readStorage(KEYS.api).trim();
+        if (savedKey) {
+          els.apiKey.value = savedKey;
+          els.apiStatus.textContent = "Ключ загружен из localStorage.";
+          els.apiStatus.className = "status-line ok";
+        }
+        syncApiBadge();
+      }
+
+      function updateStats() {
+        const inVal = els.input.value;
+        const inWords = inVal.trim() ? (inVal.trim().match(/[а-яёa-z0-9]+/gi) || []).length : 0;
+        const inSents = inVal.trim() ? inVal.split(/(?<=[.!?…])\s+|\n+/).filter((s) => s.trim().length > 2).length : 0;
+        $("inStats").textContent = `${inWords} слов • ${inVal.length} символов`;
+        $("inSentences").textContent = `${inSents} предл.`;
+
+        const outVal = els.output.value;
+        const outWords = outVal.trim() ? (outVal.trim().match(/[а-яёa-z0-9]+/gi) || []).length : 0;
+        $("outStats").textContent = `${outWords} слов • ${outVal.length} символов`;
+      }
+
+      function setBusy(busy, title = "Обработка...", sub = "") {
+        els.check.disabled = busy;
+        els.humanize.disabled = busy;
+        els.rework.disabled = busy || !els.output.value.trim();
+        els.loaderTitle.textContent = title;
+        els.loaderSub.textContent = sub;
+        els.loader.classList.toggle("active", busy);
+      }
+
+      function analyzeLocal(raw) {
+        const text = (raw || "").trim();
+        const lower = text.toLowerCase();
+        const words = lower.match(/[а-яёa-z0-9]+/gi) || [];
+        const totalWords = Math.max(1, words.length);
+
+        const sentences = text.split(/(?<=[.!?…])\s+|\n+/).map((s) => s.trim()).filter((s) => s.length > 2);
+        const sLens = sentences.map((s) => (s.match(/[а-яёa-z0-9]+/gi) || []).length).filter(Boolean);
+        const avg = sLens.length ? sLens.reduce((a, b) => a + b, 0) / sLens.length : 0;
+        const variance = sLens.length ? sLens.reduce((a, v) => a + (v - avg) ** 2, 0) / sLens.length : 0;
+        const sd = Math.sqrt(variance);
+        const cv = avg > 0 ? sd / avg : 0;
+
+        const paras = text.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+        let paraCv = 1;
+        if (paras.length >= 2) {
+          const pLens = paras.map((p) => (p.match(/[а-яёa-z0-9]+/gi) || []).length);
+          const pAvg = pLens.reduce((a, b) => a + b, 0) / pLens.length;
+          const pVar = pLens.reduce((a, v) => a + (v - pAvg) ** 2, 0) / pLens.length;
+          paraCv = pAvg > 0 ? Math.sqrt(pVar) / pAvg : 0;
+        }
+
+        const foundCliches = CLICHES.filter((c) => lower.includes(c));
+        const hasVoice = /(^|[^а-яёa-z'])(я|мы|мне|мой|моя|наш|i|my|we|our)([^а-яёa-z']|$)/i.test(lower) || /[!?]/.test(text);
+        const abstractCount = words.filter((w) => w.length >= 6 && /(ние|ость|ция|изм|ство)$/.test(w)).length;
+        const abstractRatio = abstractCount / totalWords;
+
+        let rhythm = sentences.length >= 2 ? (cv < 0.3 ? 88 : cv < 0.45 ? 64 : 34) : 45;
+        if (paras.length >= 2 && paraCv < 0.3) rhythm = Math.min(100, rhythm + 10);
+
+        const cliche = Math.min(100, foundCliches.length * 24 + (abstractRatio > 0.09 ? 16 : 0));
+        let style = 48;
+        if (!hasVoice && totalWords >= 18) style += 26;
+        if (abstractRatio > 0.08) style += 16;
+        style = Math.max(10, Math.min(100, style));
+
+        let score = Math.round(rhythm * 0.38 + cliche * 0.34 + style * 0.28);
+        if (!hasVoice && totalWords >= 20) score = Math.max(score, 56);
+        if (foundCliches.length >= 1 && !hasVoice) score = Math.max(score, 68);
+        if (foundCliches.length >= 2 || (cv < 0.32 && !hasVoice)) score = Math.max(score, 80);
+
+        const reasons = [];
+        if (cv < 0.35 && sentences.length >= 2) reasons.push(`Ровный ритм (CV=${cv.toFixed(2)})`);
+        if (paras.length >= 2 && paraCv < 0.3) reasons.push("Симметричные абзацы");
+        if (!hasVoice && totalWords >= 18) reasons.push("Нет живого голоса / вопросов");
+        if (abstractRatio > 0.08) reasons.push(`Абстрактная лексика (${Math.round(abstractRatio * 100)}%)`);
+
+        return {
+          score: Math.max(1, Math.min(99, score)),
+          rhythm,
+          cliche,
+          style,
+          cv: Number(cv.toFixed(2)),
+          sd: Number(sd.toFixed(1)),
+          foundCliches,
+          reasons,
+        };
+      }
+
+      function paintBar(barId, valId, val) {
+        const el = $(barId);
+        el.style.width = `${val}%`;
+        $(valId).textContent = `${val}%`;
+        el.style.background = val >= 70 ? "var(--bad)" : val >= 45 ? "var(--warn)" : "var(--ok)";
+      }
+
+      function renderVerdict(score, local, desc, isHybrid, extraReasons = []) {
+        const s = Math.max(0, Math.min(100, Math.round(score)));
+        $("gaugeFill").style.strokeDashoffset = String(282.74 - (s / 100) * 282.74);
+        $("gaugeFill").style.stroke = s >= 65 ? "var(--bad)" : s >= 42 ? "var(--warn)" : "var(--ok)";
+        $("scoreNum").textContent = String(s);
+        $("modeBadge").textContent = isHybrid ? `Гибрид: ${els.model.value}` : "Локальный строгий анализ";
+        $("verdictTitle").textContent = s >= 65 ? "Вероятно ИИ" : s >= 42 ? "Смешанный / Подозрительно" : "Похоже на человека";
+        $("verdictDesc").textContent = desc;
+
+        paintBar("barRhythm", "barRhythmVal", local.rhythm);
+        paintBar("barCliche", "barClicheVal", local.cliche);
+        paintBar("barStyle", "barStyleVal", local.style);
+
+        const box = $("tagsBox");
+        box.innerHTML = "";
+        local.foundCliches.slice(0, 8).forEach((c) => {
+          const span = document.createElement("span");
+          span.className = "tag cliche";
+          span.textContent = `«${c}»`;
+          box.appendChild(span);
+        });
+        [...local.reasons, ...extraReasons].slice(0, 5).forEach((r) => {
+          const span = document.createElement("span");
+          span.className = "tag";
+          span.textContent = r;
+          box.appendChild(span);
+        });
+      }
+
+      async function callGemini(prompt, systemInstruction, temperature = 0.75) {
+        const key = getApiKey();
+        if (!key) throw new Error("NO_KEY");
+        const model = els.model.value;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": key,
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature, maxOutputTokens: 2048 },
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        return data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim() || "";
+      }
+
+      async function detectText(text, silent = false) {
+        const clean = (text || "").trim();
+        if (clean.length < 15) {
+          if (!silent) toast("Введите хотя бы 15 символов");
+          return;
+        }
+        const local = analyzeLocal(clean);
+        if (!getApiKey()) {
+          renderVerdict(local.score, local, "Строгая локальная оценка. Добавьте ключ Gemini API для гибридного анализа.", false);
+          if (!silent) toast("Локальная проверка готова");
+          return;
+        }
+
+        try {
+          const raw = await callGemini(
+            `Оцени вероятность (0-100), что текст написал ИИ. Ответь в формате: ЧИСЛО | короткая причина\n\n${clean}`,
+            "Ты строгий детектор ИИ-текстов. Не занижай балл за гладкий стиль.",
+            0.2
+          );
+          const llmScore = Math.max(1, Math.min(99, Number((raw.match(/\d{1,3}/) || [local.score])[0])));
+          const reason = raw.includes("|") ? raw.split("|").slice(1).join("|").trim() : "Гибридная оценка завершена.";
+          const combined = Math.max(Math.round(local.score * 0.8), Math.round(llmScore * 0.5 + local.score * 0.5));
+          renderVerdict(combined, local, reason, true, reason ? [reason] : []);
+          if (!silent) toast("Гибридная проверка готова");
+        } catch (err) {
+          renderVerdict(local.score, local, `Ошибка API (${err.message}). Показан локальный анализ.`, false);
+          if (!silent) toast("Показан локальный анализ");
+        }
+      }
+
+      async function refineOnce(text) {
+        const modeMap = {
+          standard: "естественный живой стиль без канцелярита",
+          casual: "разговорный стиль с живыми связками",
+          academic: "точный научный стиль без шаблонных ИИ-вступлений",
+          creative: "выразительный авторский стиль с неожиданными переходами",
+        };
+        const intMap = {
+          light: "убери только явные клише",
+          medium: "перепиши часть фраз и разнообразь длину предложений",
+          deep: "глубоко пересобери фразы и чередуй короткие и длинные предложения",
+          max: "максимальный обход: полностью измени синтаксис, убери шаблоны и повысь burstiness",
+        };
+        return callGemini(
+          `Перепиши текст (${modeMap[currentMode]}, ${intMap[currentIntensity]}). Сохрани смысл, выведи только текст:\n\n${text}`,
+          "Пиши как живой автор. Избегай клише и монотонного ритма.",
+          currentIntensity === "max" ? 0.98 : 0.82
+        );
+      }
+
+      async function humanize(sourceText, isRework = false) {
+        const clean = (sourceText || "").trim();
+        if (clean.length < 15) {
+          toast("Введите хотя бы 15 символов");
+          return;
+        }
+        if (!getApiKey()) {
+          els.apiPanel.classList.add("open");
+          els.apiStatus.textContent = "Для двухэтапного очеловечивания введите и сохраните Gemini API ключ.";
+          els.apiStatus.className = "status-line err";
+          toast("Нужен Gemini API ключ");
+          return;
+        }
+
+        setBusy(true, isRework ? "Доработка..." : "Этап 1/2: Переработка...", "Формируем живой черновик");
+        try {
+          const step1 = await refineOnce(clean);
+          setBusy(true, "Этап 2/2: Разрушение ИИ-паттернов...", "Повышаем burstiness и убираем шаблоны");
+          const step2 = await refineOnce(step1 || clean);
+          const finalText = step2 || step1;
+
+          els.output.value = finalText;
+          els.copy.disabled = false;
+          els.download.disabled = false;
+          els.rework.disabled = false;
+          updateStats();
+
+          const before = analyzeLocal(clean);
+          const after = analyzeLocal(finalText);
+          els.rhythmCompare.textContent = `CV: ${before.cv} → ${after.cv} • SD: ${before.sd} → ${after.sd}`;
+
+          setBusy(true, "Автопроверка...", "Оцениваем результат детектором");
+          await detectText(finalText, true);
+          toast("Готово и перепроверено");
+        } catch (err) {
+          els.apiStatus.textContent = `Ошибка запроса: ${err.message}`;
+          els.apiStatus.className = "status-line err";
+          toast(`Ошибка: ${err.message}`);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      // События
+      initPrefs();
+      updateStats();
+
+      els.apiToggle.addEventListener("click", () => els.apiPanel.classList.toggle("open"));
+      els.toggleVis.addEventListener("click", () => {
+        const isPass = els.apiKey.type === "password";
+        els.apiKey.type = isPass ? "text" : "password";
+        els.toggleVis.textContent = isPass ? "Скрыть" : "Показать";
+      });
+      els.saveKey.addEventListener("click", () => { persistApiKey("сохранён"); toast("Ключ сохранён"); });
+      els.apiKey.addEventListener("change", () => persistApiKey("обновлён"));
+      els.apiKey.addEventListener("blur", () => { if (els.apiKey.value.trim()) persistApiKey("сохранён"); });
+      els.clearKey.addEventListener("click", () => {
+        els.apiKey.value = "";
+        persistApiKey();
+        toast("Ключ очищен");
+      });
+      els.model.addEventListener("change", () => {
+        writeStorage(KEYS.model, els.model.value);
+        toast(`Модель: ${els.model.value}`);
+      });
+
+      els.theme.addEventListener("click", () => {
+        document.body.classList.toggle("light");
+        writeStorage(KEYS.theme, document.body.classList.contains("light") ? "light" : "dark");
+      });
+
+      document.querySelectorAll("#modePills .pill").forEach((p) => {
+        p.addEventListener("click", () => {
+          document.querySelectorAll("#modePills .pill").forEach((x) => x.classList.remove("active"));
+          p.classList.add("active");
+          currentMode = p.dataset.mode;
+        });
+      });
+
+      document.querySelectorAll("#intensityPills .pill").forEach((p) => {
+        p.addEventListener("click", () => {
+          document.querySelectorAll("#intensityPills .pill").forEach((x) => x.classList.remove("active"));
+          p.classList.add("active");
+          currentIntensity = p.dataset.intensity;
+        });
+      });
+
+      els.input.addEventListener("input", updateStats);
+      els.sample.addEventListener("click", () => {
+        els.input.value =
+          "В современном мире искусственный интеллект играет ключевую роль в повышении эффективности. Стоит отметить, что внедрение современных решений открывает новые горизонты.\n\nКроме того, важно понимать, что комплексный подход позволяет оптимизировать процессы. Таким образом, в заключение можно сделать вывод о необходимости дальнейшего развития.";
+        updateStats();
+        toast("Пример ИИ-текста вставлен");
+      });
+      els.clearInput.addEventListener("click", () => {
+        els.input.value = "";
+        els.output.value = "";
+        els.copy.disabled = true;
+        els.download.disabled = true;
+        els.rework.disabled = true;
+        updateStats();
+      });
+
+      els.check.addEventListener("click", async () => {
+        setBusy(true, "Проверка текста...", "Анализируем ритм, клише и стиль");
+        await detectText(els.input.value, false);
+        setBusy(false);
+      });
+      els.humanize.addEventListener("click", () => humanize(els.input.value, false));
+      els.rework.addEventListener("click", () => humanize(els.output.value || els.input.value, true));
+
+      els.copy.addEventListener("click", () => {
+        if (!els.output.value.trim()) return;
+        els.output.select();
+        try { document.execCommand("copy"); toast("Скопировано"); } catch { toast("Не удалось скопировать"); }
+      });
+
+      els.download.addEventListener("click", () => {
+        if (!els.output.value.trim()) return;
+        const blob = new Blob([els.output.value], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "humanized_text.txt";
+        a.click();
+        URL.revokeObjectURL(url);
+        toast("Файл скачан");
+      });
+    })();
+  </script>
+</body>
+</html>
